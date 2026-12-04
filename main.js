@@ -17,7 +17,18 @@ const recommendationMessage = document.getElementById("recommendation-message");
 const recommendationList = document.getElementById("recommendations");
 const searchInput = document.getElementById("recommendation-search");
 const scoreFilter = document.getElementById("score-filter");
+const coverInput = document.getElementById("portada-file");
+const coverPreview = document.getElementById("cover-preview");
 
+const COVER_BUCKET = "recomendaciones-portadas";
+const MAX_COVER_SIZE = 5 * 1024 * 1024;
+const COVER_EXTENSIONS = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif"
+};
 const genres = [
   ["accion", "Acción"],
   ["aventura", "Aventura"],
@@ -39,6 +50,65 @@ let authMode = "login";
 let recommendations = [];
 let currentSession = null;
 let editingRecommendationId = null;
+
+function updateFilePreview(image, file) {
+  if (image.dataset.objectUrl === "true") {
+    URL.revokeObjectURL(image.src);
+    image.dataset.objectUrl = "";
+  }
+  if (!file) {
+    const originalUrl = image.dataset.originalSrc;
+    image.hidden = !originalUrl;
+    if (originalUrl) image.src = originalUrl;
+    else image.removeAttribute("src");
+    return;
+  }
+  image.src = URL.createObjectURL(file);
+  image.dataset.objectUrl = "true";
+  image.hidden = false;
+}
+
+coverInput.addEventListener("change", () => {
+  updateFilePreview(coverPreview, coverInput.files[0]);
+});
+
+function validateCoverFile(file) {
+  if (!COVER_EXTENSIONS[file.type]) {
+    throw new Error("El archivo debe ser una imagen JPG, PNG, WebP, GIF o AVIF.");
+  }
+  if (file.size > MAX_COVER_SIZE) {
+    throw new Error("La imagen no puede superar los 5 MB.");
+  }
+}
+
+async function uploadCover(file, userId) {
+  validateCoverFile(file);
+  const path = `${userId}/${crypto.randomUUID()}.${COVER_EXTENSIONS[file.type]}`;
+  const { error } = await supabaseClient.storage
+    .from(COVER_BUCKET)
+    .upload(path, file, { cacheControl: "3600", contentType: file.type, upsert: false });
+  if (error) throw error;
+
+  const { data } = supabaseClient.storage.from(COVER_BUCKET).getPublicUrl(path);
+  return { path, url: data.publicUrl };
+}
+
+async function removeUploadedCover(path) {
+  const { error } = await supabaseClient.storage.from(COVER_BUCKET).remove([path]);
+  if (error) throw error;
+}
+
+async function removeStoredCover(url, userId) {
+  if (!url) return;
+  const publicBase = new URL(supabaseClient.storage.from(COVER_BUCKET).getPublicUrl("").data.publicUrl);
+  const coverUrl = new URL(url);
+  const basePath = publicBase.pathname.endsWith("/") ? publicBase.pathname : `${publicBase.pathname}/`;
+  if (coverUrl.origin !== publicBase.origin || !coverUrl.pathname.startsWith(basePath)) return;
+
+  const path = decodeURIComponent(coverUrl.pathname.slice(basePath.length));
+  if (!path.startsWith(`${userId}/`)) return;
+  await removeUploadedCover(path);
+}
 
 function setMessage(element, message, isSuccess = false) {
   element.textContent = message;
@@ -194,6 +264,9 @@ function formatReleaseDate(value) {
 }
 
 function renderRecommendations() {
+  recommendationList.querySelectorAll('.edit-cover-preview[data-object-url="true"]').forEach((image) => {
+    URL.revokeObjectURL(image.src);
+  });
   const query = searchInput.value.trim().toLowerCase();
   const filter = scoreFilter.value;
   const filtered = recommendations.filter((item) => {
@@ -220,6 +293,7 @@ function renderRecommendations() {
   recommendationList.innerHTML = filtered.map((item) => {
     const score = Number(item.puntuacion) || 0;
     const isOwner = item.user_id === currentSession?.user?.id;
+    const coverUrl = safeImageUrl(item.portada);
 
     if (String(editingRecommendationId) === String(item.id) && isOwner) {
       return `
@@ -251,9 +325,11 @@ function renderRecommendations() {
             <label>Fecha de lanzamiento
               <input name="edit-release-date" type="date" value="${escapeHtml(item.fecha_lanzamiento || "")}" required>
             </label>
-            <label>Portada (URL)
-              <input name="edit-cover" type="url" maxlength="2048" value="${escapeHtml(item.portada || "")}" placeholder="https://ejemplo.com/portada.jpg">
+            <label class="edit-cover-field">Cambiar portada
+              <input name="edit-cover-file" type="file" accept="image/*">
+              <span class="field-hint">Elegí otra imagen para reemplazar la actual.</span>
             </label>
+            ${coverUrl ? `<img class="edit-cover-preview" src="${escapeHtml(coverUrl)}" data-original-src="${escapeHtml(coverUrl)}" alt="Portada actual">` : ""}
             <label class="edit-reason-field">Reseña
               <textarea name="edit-reason" maxlength="1000" rows="3" required>${escapeHtml(item.motivo || "")}</textarea>
             </label>
@@ -275,7 +351,6 @@ function renderRecommendations() {
         <button class="icon-button delete-recommendation" type="button" data-id="${escapeHtml(item.id)}" aria-label="Eliminar ${escapeHtml(item.titulo)}">Eliminar</button>
       </div>` : "";
     const author = item.user_email || "Comunidad";
-    const coverUrl = safeImageUrl(item.portada);
     const cover = coverUrl
       ? `<img class="recommendation-cover" src="${escapeHtml(coverUrl)}" alt="Portada de ${escapeHtml(item.titulo || "la recomendación")}" loading="lazy">`
       : '<div class="recommendation-cover-placeholder" aria-hidden="true">✦</div>';
@@ -308,6 +383,21 @@ function renderRecommendations() {
 
 searchInput.addEventListener("input", renderRecommendations);
 scoreFilter.addEventListener("change", renderRecommendations);
+
+recommendationList.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "edit-cover-file") return;
+
+  const form = input.closest(".inline-edit-form");
+  let preview = form.querySelector(".edit-cover-preview");
+  if (!preview && input.files[0]) {
+    preview = document.createElement("img");
+    preview.className = "edit-cover-preview";
+    preview.alt = "Vista previa de la nueva portada";
+    input.closest(".edit-cover-field").insertAdjacentElement("afterend", preview);
+  }
+  if (preview) updateFilePreview(preview, input.files[0]);
+});
 
 recommendationList.addEventListener("click", async (event) => {
   const target = event.target;
@@ -353,6 +443,11 @@ recommendationList.addEventListener("click", async (event) => {
       await loadRecommendations();
       return;
     }
+    try {
+      await removeStoredCover(item.portada, currentSession.user.id);
+    } catch (error) {
+      window.alert(`La recomendación se eliminó, pero no se pudo borrar su archivo de portada: ${error.message}`);
+    }
     await loadRecommendations();
   }
 });
@@ -369,36 +464,56 @@ recommendationList.addEventListener("submit", async (event) => {
   const submitButton = form.querySelector('button[type="submit"]');
   submitButton.disabled = true;
 
-  const { data, error } = await supabaseClient
-    .from("recomendacione")
-    .update({
-      titulo: form.elements["edit-title"].value.trim(),
-      genero: form.elements["edit-genre"].value,
-      tipo: form.elements["edit-type"].value,
-      puntuacion: Number(form.elements["edit-score"].value),
-      fecha_lanzamiento: form.elements["edit-release-date"].value,
-      portada: form.elements["edit-cover"].value.trim(),
-      motivo: form.elements["edit-reason"].value.trim(),
-      favorito: form.elements["edit-favorite"].checked
-    })
-    .eq("id", itemId)
-    .eq("user_id", currentSession.user.id)
-    .select("id")
-    .maybeSingle();
+  let uploadedCover;
+  try {
+    const coverFile = form.elements["edit-cover-file"].files[0];
+    if (coverFile) uploadedCover = await uploadCover(coverFile, currentSession.user.id);
 
-  if (error) {
+    const { data, error } = await supabaseClient
+      .from("recomendacione")
+      .update({
+        titulo: form.elements["edit-title"].value.trim(),
+        genero: form.elements["edit-genre"].value,
+        tipo: form.elements["edit-type"].value,
+        puntuacion: Number(form.elements["edit-score"].value),
+        fecha_lanzamiento: form.elements["edit-release-date"].value,
+        portada: uploadedCover?.url || item.portada || "",
+        motivo: form.elements["edit-reason"].value.trim(),
+        favorito: form.elements["edit-favorite"].checked
+      })
+      .eq("id", itemId)
+      .eq("user_id", currentSession.user.id)
+      .select("id")
+      .maybeSingle();
+
+    if (error || !data) {
+      const updateError = error || new Error("No se encontró la recomendación o no tenés permiso para editarla.");
+      if (uploadedCover) {
+        try {
+          await removeUploadedCover(uploadedCover.path);
+        } catch (cleanupError) {
+          throw new Error(`${updateError.message} No se pudo limpiar la portada nueva: ${cleanupError.message}`);
+        }
+      }
+      throw updateError;
+    }
+
+    let cleanupWarning = "";
+    if (uploadedCover && item.portada) {
+      try {
+        await removeStoredCover(item.portada, currentSession.user.id);
+      } catch (error) {
+        cleanupWarning = `Cambios guardados, pero no se pudo borrar la portada anterior: ${error.message}`;
+      }
+    }
+
+    editingRecommendationId = null;
+    await loadRecommendations();
+    if (cleanupWarning) window.alert(cleanupWarning);
+  } catch (error) {
     window.alert(error.message || "No pudimos guardar los cambios.");
     submitButton.disabled = false;
-    return;
   }
-  if (!data) {
-    window.alert("No se encontró la recomendación o no tenés permiso para editarla.");
-    await loadRecommendations();
-    return;
-  }
-
-  editingRecommendationId = null;
-  await loadRecommendations();
 });
 
 recommendationForm.addEventListener("submit", async (event) => {
@@ -406,12 +521,15 @@ recommendationForm.addEventListener("submit", async (event) => {
   const submitButton = document.getElementById("recommendation-submit");
   submitButton.disabled = true;
   setMessage(recommendationMessage, "Publicando…");
+  let uploadedCover;
 
   try {
     const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
     if (sessionError) throw sessionError;
     const session = sessionData.session;
     if (!session) throw new Error("Necesitás iniciar sesión para publicar.");
+    const coverFile = coverInput.files[0];
+    if (coverFile) uploadedCover = await uploadCover(coverFile, session.user.id);
 
     const { error } = await supabaseClient
       .from("recomendacione")
@@ -421,15 +539,25 @@ recommendationForm.addEventListener("submit", async (event) => {
         tipo: document.getElementById("tipo").value,
         puntuacion: Number(document.getElementById("score").value),
         fecha_lanzamiento: document.getElementById("fecha-lanzamiento").value,
-        portada: document.getElementById("portada").value.trim(),
+        portada: uploadedCover?.url || "",
         motivo: document.getElementById("reason").value.trim(),
         favorito: document.getElementById("favorito").checked,
         user_email: session.user.email,
         user_id: session.user.id
       });
-    if (error) throw error;
+    if (error) {
+      if (uploadedCover) {
+        try {
+          await removeUploadedCover(uploadedCover.path);
+        } catch (cleanupError) {
+          throw new Error(`${error.message} No se pudo limpiar la portada subida: ${cleanupError.message}`);
+        }
+      }
+      throw error;
+    }
 
     recommendationForm.reset();
+    updateFilePreview(coverPreview, null);
     setMessage(recommendationMessage, "¡Recomendación publicada!", true);
     await loadRecommendations();
   } catch (error) {

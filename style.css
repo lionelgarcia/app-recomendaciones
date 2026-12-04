@@ -123,6 +123,28 @@ input, select, textarea {
 .field input, .field select, .field textarea { padding: 13px 14px; }
 input:focus, select:focus, textarea:focus { outline: 3px solid rgba(244,122,84,.12); border-color: var(--orange); }
 textarea { resize: vertical; min-height: 110px; }
+input[type="file"] { padding: 9px; color: var(--muted); font-size: 12px; }
+input[type="file"]::file-selector-button {
+    margin-right: 10px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: #fff0e8;
+    color: var(--orange-dark);
+    font: 700 12px "DM Sans", sans-serif;
+    cursor: pointer;
+}
+.cover-preview, .edit-cover-preview {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: 220px;
+    margin-top: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    object-fit: contain;
+}
+.cover-preview[hidden] { display: none; }
 
 .button {
     border: 0;
@@ -257,6 +279,8 @@ textarea { resize: vertical; min-height: 110px; }
 .inline-edit-form input, .inline-edit-form select, .inline-edit-form textarea { padding: 10px; font-size: 13px; }
 .inline-edit-form .inline-checkbox { flex-direction: row; align-items: center; }
 .inline-edit-form .inline-checkbox input { width: auto; accent-color: var(--orange); }
+.inline-edit-form .edit-cover-field { grid-column: 1 / -1; }
+.inline-edit-form .edit-cover-preview { grid-column: 1 / -1; max-height: 180px; }
 .edit-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
 .edit-actions .button { width: auto; padding: 9px 12px; }
 .empty-state { padding: 48px 20px; color: var(--muted); text-align: center; }

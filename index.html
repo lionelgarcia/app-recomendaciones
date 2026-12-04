@@ -143,9 +143,10 @@
                             <input id="fecha-lanzamiento" name="fecha_lanzamiento" type="date" required>
                         </div>
                         <div class="field">
-                            <label for="portada">Portada (URL de imagen)</label>
-                            <input id="portada" name="portada" type="url" maxlength="2048" placeholder="https://ejemplo.com/portada.jpg">
-                            <span class="field-hint">Pegá un enlace público a la imagen.</span>
+                            <label for="portada-file">Portada</label>
+                            <input id="portada-file" name="portada" type="file" accept="image/*">
+                            <span class="field-hint">Elegí una imagen JPG, PNG, WebP, GIF o AVIF. Máximo 5 MB.</span>
+                            <img id="cover-preview" class="cover-preview" alt="Vista previa de la portada" hidden>
                         </div>
                         <div class="field">
                             <label for="reason">¿Por qué la recomendás?</label>
