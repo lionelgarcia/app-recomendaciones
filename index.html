@@ -3,15 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#17232d">
+    <meta name="theme-color" content="#f7f3ea">
     <meta name="description" content="Compartí y descubrí recomendaciones de películas y series.">
     <title>RecomiendaYa | Historias para compartir</title>
     <link rel="icon" type="image/png" href="lio.png">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supasebaseClient.js" defer></script>
-    <script src="main.js" defer></script>
 </head>
 <body>
     <header class="site-header">
@@ -52,7 +49,7 @@
                 <form id="auth-form">
                     <div id="name-field" class="field" hidden>
                         <label for="full-name">Nombre</label>
-                        <input id="full-name" name="name" type="text" autocomplete="name" placeholder="¿Cómo te llamamos?">
+                        <input id="full-name" name="name" type="text" autocomplete="name" placeholder="¿Cómo te llamamos?" maxlength="80">
                     </div>
                     <div class="field">
                         <label for="email">Correo electrónico</label>
@@ -94,7 +91,7 @@
                 <section class="recommendation-card">
                     <div class="section-heading">
                         <h3>Nueva recomendación</h3>
-                        <span class="section-badge">Nueva</span>
+                        <span class="section-badge">Tu voz cuenta</span>
                     </div>
                     <form id="recommendation-form">
                         <div class="field">
@@ -147,7 +144,7 @@
                         </select>
                     </div>
                     <div id="recommendations" class="recommendation-list" aria-live="polite">
-                        <p class="empty-state">Cargando recomendaciones…</p>
+                        <p class="empty-state">Iniciá sesión para ver las recomendaciones.</p>
                     </div>
                 </section>
             </div>
@@ -158,5 +155,9 @@
         <span>RecomiendaYa</span>
         <span>Historias que nos encuentran.</span>
     </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supasebaseClient.js"></script>
+    <script src="main.js"></script>
 </body>
 </html>

@@ -23,6 +23,11 @@ let recommendations = [];
 let currentSession = null;
 let editingRecommendationId = null;
 
+function setMessage(element, message, isSuccess = false) {
+  element.textContent = message;
+  element.classList.toggle("success", isSuccess);
+}
+
 function setAuthMode(mode) {
   authMode = mode;
   const isRegister = mode === "register";
@@ -34,8 +39,7 @@ function setAuthMode(mode) {
   fullName.required = isRegister;
   password.autocomplete = isRegister ? "new-password" : "current-password";
   authSubmit.textContent = isRegister ? "Crear mi cuenta" : "Iniciar sesión";
-  authMessage.textContent = "";
-  authMessage.className = "form-message";
+  setMessage(authMessage, "");
 }
 
 loginTab.addEventListener("click", () => setAuthMode("login"));
@@ -44,18 +48,20 @@ registerTab.addEventListener("click", () => setAuthMode("register"));
 authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   authSubmit.disabled = true;
-  authMessage.textContent = authMode === "login" ? "Ingresando…" : "Creando cuenta…";
+  setMessage(authMessage, authMode === "login" ? "Ingresando…" : "Creando cuenta…");
 
   try {
     if (authMode === "register") {
-      const { error } = await supabaseClient.auth.signUp({
+      const { data, error } = await supabaseClient.auth.signUp({
         email: email.value.trim(),
         password: password.value,
         options: { data: { full_name: fullName.value.trim() } }
       });
       if (error) throw error;
-      authMessage.className = "form-message success";
-      authMessage.textContent = "Cuenta creada. Revisá tu correo para confirmar la cuenta.";
+
+      if (!data.session) {
+        setMessage(authMessage, "Cuenta creada. Revisá tu correo para confirmar la cuenta e iniciar sesión.", true);
+      }
     } else {
       const { error } = await supabaseClient.auth.signInWithPassword({
         email: email.value.trim(),
@@ -64,18 +70,26 @@ authForm.addEventListener("submit", async (event) => {
       if (error) throw error;
     }
   } catch (error) {
-    authMessage.className = "form-message";
-    authMessage.textContent = error.message || "No pudimos procesar tu solicitud.";
+    setMessage(authMessage, error.message || "No pudimos procesar tu solicitud.");
   } finally {
     authSubmit.disabled = false;
   }
 });
 
 document.getElementById("sign-out-button").addEventListener("click", async () => {
-  await supabaseClient.auth.signOut();
+  const button = document.getElementById("sign-out-button");
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) throw error;
+  } catch (error) {
+    window.alert(error.message || "No pudimos cerrar la sesión.");
+  } finally {
+    button.disabled = false;
+  }
 });
 
-async function updateSession(session) {
+function updateSession(session) {
   currentSession = session;
   const loggedIn = Boolean(session);
   authView.hidden = loggedIn;
@@ -85,19 +99,29 @@ async function updateSession(session) {
   if (loggedIn) {
     const userEmail = session.user.email || "Usuario";
     const displayName = session.user.user_metadata?.full_name || userEmail;
-    sessionEmail.textContent = displayName;
+    sessionEmail.textContent = userEmail;
+    sessionEmail.title = displayName === userEmail ? userEmail : displayName;
     sessionAvatar.textContent = displayName.charAt(0).toUpperCase();
     authForm.reset();
     setAuthMode("login");
-    await loadRecommendations();
+    void loadRecommendations();
   } else {
     recommendations = [];
+    editingRecommendationId = null;
     recommendationList.innerHTML = '<p class="empty-state">Iniciá sesión para ver las recomendaciones.</p>';
   }
 }
 
 supabaseClient.auth.onAuthStateChange((_event, session) => {
-  updateSession(session);
+  window.setTimeout(() => updateSession(session), 0);
+});
+
+supabaseClient.auth.getSession().then(({ data, error }) => {
+  if (error) {
+    setMessage(authMessage, error.message || "No pudimos recuperar tu sesión.");
+    return;
+  }
+  updateSession(data.session);
 });
 
 async function loadRecommendations() {
@@ -107,7 +131,7 @@ async function loadRecommendations() {
     .select("*");
 
   if (error) {
-    recommendationList.innerHTML = '<p class="empty-state">No pudimos cargar las recomendaciones.</p>';
+    recommendationList.innerHTML = `<p class="empty-state">No pudimos cargar las recomendaciones: ${escapeHtml(error.message)}</p>`;
     return;
   }
 
@@ -117,10 +141,11 @@ async function loadRecommendations() {
 
 function escapeHtml(value) {
   return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function renderRecommendations() {
@@ -147,13 +172,11 @@ function renderRecommendations() {
 
   recommendationList.innerHTML = filtered.map((item) => {
     const score = Number(item.puntuacion) || 0;
-    const ownerEmail = String(item.user_email || "").trim();
-    const currentEmail = String(currentSession?.user?.email || "").trim();
-    const isOwner = ownerEmail.toLowerCase() === currentEmail.toLowerCase();
+    const isOwner = item.user_id === currentSession?.user?.id;
 
     if (editingRecommendationId === item.id && isOwner) {
       return `
-        <article class="recommendation-item recommendation-edit" data-id="${escapeHtml(item.id)}">
+        <article class="recommendation-item recommendation-edit">
           <div class="score-ring" title="Puntuación">${score}</div>
           <form class="inline-edit-form" data-id="${escapeHtml(item.id)}">
             <label>Título
@@ -161,7 +184,7 @@ function renderRecommendations() {
             </label>
             <label>Puntuación
               <select name="edit-score" required>
-                ${[10,9,8,7,6,5,4,3,2,1].map((value) =>
+                ${[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((value) =>
                   `<option value="${value}" ${value === score ? "selected" : ""}>${value}</option>`
                 ).join("")}
               </select>
@@ -179,15 +202,15 @@ function renderRecommendations() {
 
     const ownerActions = isOwner ? `
       <div class="owner-actions">
-        <button class="icon-button edit-recommendation" type="button" data-id="${escapeHtml(item.id)}" aria-label="Editar recomendación">Editar</button>
-        <button class="icon-button delete-recommendation" type="button" data-id="${escapeHtml(item.id)}" aria-label="Eliminar recomendación">Eliminar</button>
+        <button class="icon-button edit-recommendation" type="button" data-id="${escapeHtml(item.id)}" aria-label="Editar ${escapeHtml(item.titulo)}">Editar</button>
+        <button class="icon-button delete-recommendation" type="button" data-id="${escapeHtml(item.id)}" aria-label="Eliminar ${escapeHtml(item.titulo)}">Eliminar</button>
       </div>` : "";
+    const author = item.user_email || "Comunidad";
 
-    const author = ownerEmail || "Comunidad";
     return `
-      <article class="recommendation-item" data-id="${escapeHtml(item.id)}">
+      <article class="recommendation-item">
         <div class="score-ring" title="${score} de 10">${score}</div>
-        <div>
+        <div class="recommendation-copy">
           <h4>${escapeHtml(item.titulo || "Sin título")}</h4>
           <p>${escapeHtml(item.motivo || "Sin reseña")}</p>
           <div class="recommendation-meta">Recomendado por <strong>${escapeHtml(author)}</strong></div>
@@ -201,9 +224,11 @@ searchInput.addEventListener("input", renderRecommendations);
 scoreFilter.addEventListener("change", renderRecommendations);
 
 recommendationList.addEventListener("click", async (event) => {
-  const editButton = event.target.closest(".edit-recommendation");
-  const deleteButton = event.target.closest(".delete-recommendation");
-  const cancelButton = event.target.closest(".cancel-edit");
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const editButton = target.closest(".edit-recommendation");
+  const deleteButton = target.closest(".delete-recommendation");
+  const cancelButton = target.closest(".cancel-edit");
 
   if (cancelButton) {
     editingRecommendationId = null;
@@ -220,52 +245,45 @@ recommendationList.addEventListener("click", async (event) => {
   if (deleteButton) {
     const itemId = deleteButton.dataset.id;
     const item = recommendations.find((recommendation) => String(recommendation.id) === String(itemId));
-    if (!item) return;
-
-    const currentEmail = String(currentSession?.user?.email || "").trim().toLowerCase();
-    if (String(item.user_email || "").trim().toLowerCase() !== currentEmail) {
-      alert("Solo podés eliminar tus propias recomendaciones.");
-      return;
-    }
-
-    if (!confirm(`¿Querés eliminar "${item.titulo}"?`)) return;
+    if (!item || item.user_id !== currentSession?.user?.id) return;
+    if (!window.confirm(`¿Querés eliminar "${item.titulo}"?`)) return;
 
     deleteButton.disabled = true;
-    const { error } = await supabaseClient
+    const { data, error } = await supabaseClient
       .from("recomendacione")
       .delete()
       .eq("id", itemId)
-      .eq("user_email", currentSession.user.email);
+      .eq("user_id", currentSession.user.id)
+      .select("id")
+      .maybeSingle();
 
     if (error) {
-      alert(error.message || "No pudimos eliminar la recomendación.");
+      window.alert(error.message || "No pudimos eliminar la recomendación.");
       deleteButton.disabled = false;
       return;
     }
-
+    if (!data) {
+      window.alert("No se encontró la recomendación o no tenés permiso para eliminarla.");
+      await loadRecommendations();
+      return;
+    }
     await loadRecommendations();
   }
 });
 
 recommendationList.addEventListener("submit", async (event) => {
-  const form = event.target.closest(".inline-edit-form");
-  if (!form) return;
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches(".inline-edit-form")) return;
   event.preventDefault();
 
   const itemId = form.dataset.id;
   const item = recommendations.find((recommendation) => String(recommendation.id) === String(itemId));
-  if (!item) return;
-
-  const currentEmail = String(currentSession?.user?.email || "").trim().toLowerCase();
-  if (String(item.user_email || "").trim().toLowerCase() !== currentEmail) {
-    alert("Solo podés editar tus propias recomendaciones.");
-    return;
-  }
+  if (!item || item.user_id !== currentSession?.user?.id) return;
 
   const submitButton = form.querySelector('button[type="submit"]');
   submitButton.disabled = true;
 
-  const { error } = await supabaseClient
+  const { data, error } = await supabaseClient
     .from("recomendacione")
     .update({
       titulo: form.elements["edit-title"].value.trim(),
@@ -273,11 +291,18 @@ recommendationList.addEventListener("submit", async (event) => {
       motivo: form.elements["edit-reason"].value.trim()
     })
     .eq("id", itemId)
-    .eq("user_email", currentSession.user.email);
+    .eq("user_id", currentSession.user.id)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
-    alert(error.message || "No pudimos guardar los cambios.");
+    window.alert(error.message || "No pudimos guardar los cambios.");
     submitButton.disabled = false;
+    return;
+  }
+  if (!data) {
+    window.alert("No se encontró la recomendación o no tenés permiso para editarla.");
+    await loadRecommendations();
     return;
   }
 
@@ -289,33 +314,30 @@ recommendationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const submitButton = document.getElementById("recommendation-submit");
   submitButton.disabled = true;
-  recommendationMessage.textContent = "Publicando…";
+  setMessage(recommendationMessage, "Publicando…");
 
   try {
-    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+    if (sessionError) throw sessionError;
     const session = sessionData.session;
     if (!session) throw new Error("Necesitás iniciar sesión para publicar.");
 
-    const recommendation = {
-      titulo: document.getElementById("title").value.trim(),
-      puntuacion: Number(document.getElementById("score").value),
-      motivo: document.getElementById("reason").value.trim(),
-      user_email: session.user.email
-    };
-
     const { error } = await supabaseClient
       .from("recomendacione")
-      .insert([recommendation]);
-
+      .insert({
+        titulo: document.getElementById("title").value.trim(),
+        puntuacion: Number(document.getElementById("score").value),
+        motivo: document.getElementById("reason").value.trim(),
+        user_email: session.user.email,
+        user_id: session.user.id
+      });
     if (error) throw error;
 
     recommendationForm.reset();
-    recommendationMessage.className = "form-message success";
-    recommendationMessage.textContent = "¡Recomendación publicada!";
+    setMessage(recommendationMessage, "¡Recomendación publicada!", true);
     await loadRecommendations();
   } catch (error) {
-    recommendationMessage.className = "form-message";
-    recommendationMessage.textContent = error.message || "No pudimos publicar la recomendación.";
+    setMessage(recommendationMessage, error.message || "No pudimos publicar la recomendación.");
   } finally {
     submitButton.disabled = false;
   }
