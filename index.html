@@ -99,7 +99,31 @@
                             <input id="title" name="title" type="text" maxlength="120" placeholder="Ej.: El viaje de Chihiro" required>
                         </div>
                         <div class="field">
-                            <label for="score">Puntuación</label>
+                            <label for="genero">Género</label>
+                            <select id="genero" name="genero" required>
+                                <option value="">Elegí un género</option>
+                                <option value="accion">Acción</option>
+                                <option value="aventura">Aventura</option>
+                                <option value="comedia">Comedia</option>
+                                <option value="drama">Drama</option>
+                                <option value="terror">Terror</option>
+                                <option value="romance">Romance</option>
+                                <option value="ciencia-ficcion">Ciencia ficción</option>
+                                <option value="animacion">Animación</option>
+                                <option value="documental">Documental</option>
+                                <option value="fantasia">Fantasía</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="tipo">Tipo de contenido</label>
+                            <select id="tipo" name="tipo" required>
+                                <option value="">Elegí una opción</option>
+                                <option value="pelicula">Película</option>
+                                <option value="serie">Serie</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="score">Puntuación (1 a 10)</label>
                             <select id="score" name="score" required>
                                 <option value="">Elegí una puntuación</option>
                                 <option value="10">10 — Imperdible</option>
@@ -115,8 +139,21 @@
                             </select>
                         </div>
                         <div class="field">
+                            <label for="fecha-lanzamiento">Fecha de lanzamiento</label>
+                            <input id="fecha-lanzamiento" name="fecha_lanzamiento" type="date" required>
+                        </div>
+                        <div class="field">
+                            <label for="portada">Portada (URL de imagen)</label>
+                            <input id="portada" name="portada" type="url" maxlength="2048" placeholder="https://ejemplo.com/portada.jpg">
+                            <span class="field-hint">Pegá un enlace público a la imagen.</span>
+                        </div>
+                        <div class="field">
                             <label for="reason">¿Por qué la recomendás?</label>
                             <textarea id="reason" name="reason" rows="4" maxlength="1000" placeholder="Compartí una reseña breve, sin spoilers…" required></textarea>
+                        </div>
+                        <div class="field checkbox-field">
+                            <input id="favorito" name="favorito" type="checkbox">
+                            <label for="favorito">Marcar como recomendación destacada</label>
                         </div>
                         <button id="recommendation-submit" class="button button-primary button-full" type="submit">Publicar recomendación</button>
                         <p id="recommendation-message" class="form-message" role="status" aria-live="polite"></p>

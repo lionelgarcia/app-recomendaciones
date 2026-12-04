@@ -108,6 +108,10 @@ body {
 .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .field[hidden] { display: none; }
 .field label { font-size: 13px; font-weight: 700; }
+.field-hint { color: var(--muted); font-size: 11px; }
+.checkbox-field { flex-direction: row; align-items: center; gap: 10px; }
+.checkbox-field input { width: auto; accent-color: var(--orange); }
+.checkbox-field label { margin: 0; }
 input, select, textarea {
     width: 100%;
     border: 1px solid var(--line);
@@ -199,7 +203,7 @@ textarea { resize: vertical; min-height: 110px; }
 .recommendation-list { display: grid; gap: 12px; }
 .recommendation-item {
     display: grid;
-    grid-template-columns: 54px minmax(0, 1fr) auto;
+    grid-template-columns: 84px 54px minmax(0, 1fr) auto;
     align-items: center;
     gap: 14px;
     padding: 15px;
@@ -207,6 +211,13 @@ textarea { resize: vertical; min-height: 110px; }
     border-radius: 13px;
     background: #fffefa;
 }
+.recommendation-cover, .recommendation-cover-placeholder {
+    width: 84px;
+    height: 112px;
+    border-radius: 9px;
+}
+.recommendation-cover { object-fit: cover; background: var(--cream); }
+.recommendation-cover-placeholder { display: grid; place-items: center; background: #fff0e8; color: var(--orange); font-size: 24px; }
 .score-ring {
     width: 54px;
     height: 54px;
@@ -219,7 +230,11 @@ textarea { resize: vertical; min-height: 110px; }
     font-size: 21px;
 }
 .recommendation-copy { min-width: 0; }
+.recommendation-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
 .recommendation-item h4 { margin-bottom: 4px; font-size: 16px; overflow-wrap: anywhere; }
+.recommendation-title h4 { margin-bottom: 0; }
+.featured-badge { border-radius: 999px; padding: 3px 7px; background: #fff0e8; color: var(--orange-dark); font-size: 10px; font-weight: 700; }
+.recommendation-details { margin: 0 0 7px; color: var(--teal); font-size: 11px; font-weight: 700; }
 .recommendation-item p { color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .recommendation-meta { margin-top: 7px; color: #9a9f99; font-size: 11px; overflow-wrap: anywhere; }
 .recommendation-meta strong { color: var(--muted); font-weight: 600; }
@@ -238,8 +253,10 @@ textarea { resize: vertical; min-height: 110px; }
 .recommendation-edit { grid-template-columns: 54px minmax(0, 1fr); }
 .inline-edit-form { display: grid; grid-template-columns: 1fr 110px; gap: 10px; }
 .inline-edit-form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
-.inline-edit-form label:nth-child(3) { grid-column: 1 / -1; }
+.inline-edit-form .edit-reason-field, .inline-edit-form .inline-checkbox { grid-column: 1 / -1; }
 .inline-edit-form input, .inline-edit-form select, .inline-edit-form textarea { padding: 10px; font-size: 13px; }
+.inline-edit-form .inline-checkbox { flex-direction: row; align-items: center; }
+.inline-edit-form .inline-checkbox input { width: auto; accent-color: var(--orange); }
 .edit-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
 .edit-actions .button { width: auto; padding: 9px 12px; }
 .empty-state { padding: 48px 20px; color: var(--muted); text-align: center; }
@@ -276,11 +293,12 @@ textarea { resize: vertical; min-height: 110px; }
     .dashboard-heading h2 { font-size: 29px; }
     .dashboard-mascot { width: 90px; height: 90px; }
     .catalog-tools { grid-template-columns: 1fr; }
-    .recommendation-item { grid-template-columns: 48px minmax(0, 1fr); }
-    .recommendation-item:not(.recommendation-edit) .owner-actions { grid-column: 2; }
+    .recommendation-item { grid-template-columns: 64px 48px minmax(0, 1fr); gap: 10px; }
+    .recommendation-cover, .recommendation-cover-placeholder { width: 64px; height: 88px; }
+    .recommendation-item:not(.recommendation-edit) .owner-actions { grid-column: 3; }
     .recommendation-edit { grid-template-columns: 48px minmax(0, 1fr); }
     .inline-edit-form { grid-template-columns: 1fr; }
-    .inline-edit-form label:nth-child(3), .edit-actions { grid-column: 1; }
+    .inline-edit-form .edit-reason-field, .inline-edit-form .inline-checkbox, .edit-actions { grid-column: 1; }
     .score-ring { width: 48px; height: 48px; }
     .site-footer { width: calc(100% - 24px); }
 }

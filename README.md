@@ -2,6 +2,8 @@
 
 Aplicación web para descubrir y compartir recomendaciones de películas y series. Incluye registro e inicio de sesión con Supabase Auth; cada recomendación muestra el correo de su autor y solo su autor puede editarla o eliminarla.
 
+Al publicar se guardan el título, género, tipo, puntuación, fecha de lanzamiento, portada, reseña y si es destacada. La portada se ingresa como URL pública porque la columna `portada` de Supabase es de tipo texto.
+
 ## Archivos
 
 - `index.html`: interfaz de acceso, formulario y catálogo.
