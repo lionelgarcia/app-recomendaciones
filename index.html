@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#17232d">
+    <meta name="description" content="Compartí y descubrí recomendaciones de películas y series.">
+    <title>RecomiendaYa | Historias para compartir</title>
+    <link rel="icon" type="image/png" href="lio.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supasebaseClient.js" defer></script>
+    <script src="main.js" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="#" aria-label="RecomiendaYa, inicio">
+            <img src="lio.png" alt="">
+            <span class="brand-copy">
+                <strong>RecomiendaYa</strong>
+                <span>Un buen plan empieza con una recomendación</span>
+            </span>
+        </a>
+        <div id="session-bar" class="session-bar" hidden>
+            <span class="session-avatar" id="session-avatar" aria-hidden="true"></span>
+            <span id="session-email" class="session-email"></span>
+            <button id="sign-out-button" class="button button-quiet" type="button">Cerrar sesión</button>
+        </div>
+    </header>
+
+    <main class="page-shell">
+        <section class="intro" aria-labelledby="page-title">
+            <p class="eyebrow">TU PRÓXIMA HISTORIA FAVORITA</p>
+            <h1 id="page-title">Las buenas historias<br><span>se comparten.</span></h1>
+            <p class="intro-copy">Un espacio para recomendar eso que te emocionó, te sorprendió o simplemente te hizo pasar un buen rato.</p>
+        </section>
+
+        <section id="auth-view" class="auth-layout" aria-label="Acceso a RecomiendaYa">
+            <div class="auth-card">
+                <div class="card-heading">
+                    <p class="eyebrow">BIENVENIDO/A</p>
+                    <h2>Entrá a tu comunidad</h2>
+                    <p>Iniciá sesión o creá una cuenta para compartir tus recomendaciones.</p>
+                </div>
+
+                <div class="auth-tabs" role="tablist" aria-label="Tipo de acceso">
+                    <button id="login-tab" class="auth-tab is-active" type="button" role="tab" aria-selected="true">Iniciar sesión</button>
+                    <button id="register-tab" class="auth-tab" type="button" role="tab" aria-selected="false">Crear cuenta</button>
+                </div>
+
+                <form id="auth-form">
+                    <div id="name-field" class="field" hidden>
+                        <label for="full-name">Nombre</label>
+                        <input id="full-name" name="name" type="text" autocomplete="name" placeholder="¿Cómo te llamamos?">
+                    </div>
+                    <div class="field">
+                        <label for="email">Correo electrónico</label>
+                        <input id="email" name="email" type="email" autocomplete="email" placeholder="nombre@correo.com" required>
+                    </div>
+                    <div class="field">
+                        <label for="password">Contraseña</label>
+                        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Al menos 6 caracteres" minlength="6" required>
+                    </div>
+                    <button id="auth-submit" class="button button-primary button-full" type="submit">Iniciar sesión</button>
+                    <p id="auth-message" class="form-message" role="status" aria-live="polite"></p>
+                </form>
+
+                <p class="privacy-note">Tus datos se usan únicamente para gestionar tu cuenta y tus publicaciones.</p>
+            </div>
+
+            <aside class="welcome-card" aria-label="Bienvenida">
+                <div class="welcome-art">
+                    <img src="lio.png" alt="Ilustración de pochoclos con lentes 3D">
+                </div>
+                <p class="eyebrow">LUZ, CÁMARA…</p>
+                <h2>¿Qué vemos hoy?</h2>
+                <p>Descubrí nuevas películas y series a través de recomendaciones reales, hechas por personas como vos.</p>
+                <span class="welcome-signature">Tu próxima favorita puede estar acá.</span>
+            </aside>
+        </section>
+
+        <section id="app-view" class="app-view" hidden>
+            <div class="dashboard-heading">
+                <div>
+                    <p class="eyebrow">TU ESPACIO DE CINE</p>
+                    <h2>Compartí una recomendación</h2>
+                    <p>Contale a la comunidad qué vale la pena ver y por qué.</p>
+                </div>
+                <img src="lio.png" alt="" class="dashboard-mascot">
+            </div>
+
+            <div class="dashboard-grid">
+                <section class="recommendation-card">
+                    <div class="section-heading">
+                        <h3>Nueva recomendación</h3>
+                        <span class="section-badge">Nueva</span>
+                    </div>
+                    <form id="recommendation-form">
+                        <div class="field">
+                            <label for="title">Título de la película o serie</label>
+                            <input id="title" name="title" type="text" maxlength="120" placeholder="Ej.: El viaje de Chihiro" required>
+                        </div>
+                        <div class="field">
+                            <label for="score">Puntuación</label>
+                            <select id="score" name="score" required>
+                                <option value="">Elegí una puntuación</option>
+                                <option value="10">10 — Imperdible</option>
+                                <option value="9">9 — Excelente</option>
+                                <option value="8">8 — Muy buena</option>
+                                <option value="7">7 — Buena</option>
+                                <option value="6">6 — Está bien</option>
+                                <option value="5">5 — Regular</option>
+                                <option value="4">4 — No me convenció</option>
+                                <option value="3">3 — Floja</option>
+                                <option value="2">2 — Mala</option>
+                                <option value="1">1 — No la recomiendo</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="reason">¿Por qué la recomendás?</label>
+                            <textarea id="reason" name="reason" rows="4" maxlength="1000" placeholder="Compartí una reseña breve, sin spoilers…" required></textarea>
+                        </div>
+                        <button id="recommendation-submit" class="button button-primary button-full" type="submit">Publicar recomendación</button>
+                        <p id="recommendation-message" class="form-message" role="status" aria-live="polite"></p>
+                    </form>
+                </section>
+
+                <section class="catalog-card" aria-labelledby="catalog-title">
+                    <div class="catalog-heading">
+                        <div>
+                            <p class="eyebrow">DE LA COMUNIDAD</p>
+                            <h3 id="catalog-title">Recomendaciones</h3>
+                        </div>
+                        <span class="catalog-mark" aria-hidden="true">✦</span>
+                    </div>
+                    <div class="catalog-tools">
+                        <label class="search-box" for="recommendation-search">
+                            <span aria-hidden="true">⌕</span>
+                            <input id="recommendation-search" type="search" placeholder="Buscar por título o reseña">
+                        </label>
+                        <select id="score-filter" aria-label="Filtrar por puntuación">
+                            <option value="all">Todas las notas</option>
+                            <option value="high">8 o más</option>
+                            <option value="medium">5 a 7</option>
+                            <option value="low">Menos de 5</option>
+                        </select>
+                    </div>
+                    <div id="recommendations" class="recommendation-list" aria-live="polite">
+                        <p class="empty-state">Cargando recomendaciones…</p>
+                    </div>
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <span>RecomiendaYa</span>
+        <span>Historias que nos encuentran.</span>
+    </footer>
+</body>
+</html>
